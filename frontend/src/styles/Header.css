@@ -1,0 +1,27 @@
+.site-header {
+  position: relative;
+  z-index: 20;
+  background: var(--bg);
+}
+
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 4.25rem;
+}
+
+.site-header__brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  padding-inline: var(--space-1);
+  border-radius: var(--radius);
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: var(--text-brand);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
