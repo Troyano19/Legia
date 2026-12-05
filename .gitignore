@@ -1,0 +1,11 @@
+.env
+results/
+__pycache__/
+.pytest_cache/
+data/gguf/
+data/flores_plus/
+data/splits/
+data/rag/
+# Textos con derechos de autor: NO publicar (pares de El Prencipicu y lexicos derivados de los diccionarios)
+data/prencipicu_pares.jsonl
+data/fuentes/

@@ -1,0 +1,14 @@
+# Palabras gramaticales del castellano excluidas del léxico RAG (lista fijada a priori, clases cerradas)
+# Preposiciones
+a al ante bajo cabe con contra de del desde durante en entre hacia hasta mediante para por según sin so sobre tras versus vía
+# Conjunciones
+y e ni o u pero sino mas aunque porque pues que si como cuando donde mientras conque luego
+# Artículos y determinantes
+el la los las lo un una unos unas este esta estos estas ese esa esos esas aquel aquella aquellos aquellas esto eso aquello
+mi mis tu tus su sus nuestro nuestra nuestros nuestras vuestro vuestra vuestros vuestras cada cualquier cualquiera
+# Pronombres
+yo tú él ella ello nosotros nosotras vosotros vosotras ellos ellas usted ustedes me te se nos os le les mí ti sí conmigo contigo consigo
+# Interrogativos y relativos
+qué quién quiénes cuál cuáles cómo cuándo dónde cuánto cuánta cuántos cuántas cual cuales quien quienes cuyo cuya cuyos cuyas
+# Adverbios de negación, afirmación, cantidad y grado
+no ya muy más menos tan tanto también tampoco nunca jamás nada algo todo nadie alguien

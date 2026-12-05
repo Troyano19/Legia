@@ -1,0 +1,34 @@
+# Uso:  docker compose run --rm bench <subcomando>     (ver README)
+
+x-common: &common
+  working_dir: /app
+  user: "${UID:-1000}:${GID:-1000}"
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    - HF_HOME=/cache/huggingface
+  extra_hosts:
+    - "host.docker.internal:host-gateway"     # llama-server vive en el anfitrion
+  volumes:
+    - ./bench:/app/bench
+    - ./configs:/app/configs
+    - ./data:/app/data
+    - ./results:/app/results
+    - ./tests:/app/tests
+    - ./scripts:/app/scripts
+    - hf-cache:/cache/huggingface
+
+services:
+  bench:
+    <<: *common
+    image: legia-bench:cpu
+    build:
+      context: .
+      args:
+        WITH_GPU: "0"
+        TORCH_INDEX: "https://download.pytorch.org/whl/cpu"
+        WITH_COMET: "${WITH_COMET:-0}"
+
+volumes:
+  hf-cache:

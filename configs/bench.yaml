@@ -1,0 +1,94 @@
+# Parametros comunes del banco de pruebas v3 (castellano <-> leones, El Prencipicu).
+# TODOS los modelos se ejecutan con estos mismos parametros. El banco solo mide y registra: no descarta modelos,
+# no aplica limites de tiempo y no elige configuraciones.
+
+seed: 42
+temperature: 0           # greedy (llama.cpp: temperature 0, top_k 1)
+max_new_tokens: 4096     # el mismo limite para todos los modelos (locales y API). Incluye los tokens de razonamiento
+                         # de los modelos que razonan (Qwen3, gpt-oss, Gemini): con 1024 el razonamiento de gpt-oss lo
+                         # agotaba y devolvia respuestas vacias. Los modelos que no razonan paran solos al terminar la frase.
+min_slot_ctx_margin: 1024  # llama-server: cada hueco debe admitir max_new_tokens + este margen para el prompt (se comprueba al cargar)
+num_beams: 5             # solo modelos especializados (NLLB, M2M, Opus-MT)
+
+# Precision numerica de TODOS los modelos locales. float32 = pesos originales sin perdida (bf16 -> fp32 es exacto).
+precision: float32
+cpu_threads: 4           # hilos de PyTorch en el carril CPU
+server_threads: 2        # hilos de llama-server
+cpu_batch: 4             # tamano de lote por defecto en CPU
+
+# Ejecuciones por modelo, direccion y configuracion de RAG.
+#   local: 1 -> con temperatura 0 son deterministas (repetir no aporta nada; en las tablas no llevan ±)
+#   api:   3 -> Gemini y Groq NO garantizan salidas identicas ni con temperatura 0 y semilla fija; se mide su estabilidad
+runs:
+  validation: {local: 1, api: 3}
+  screening:  {local: 1, api: 3}
+  evaluation: {local: 1, api: 3}
+  latency:    {local: 1, api: 3}     # fase de latencia: lote 1, sin concurrencia, conjunto de criba
+
+# Perfiles de maquina: se activan con BENCH_PROFILE=<nombre> (en .env) y sobrescriben los parametros de arriba.
+profiles:
+  laptop:                  # Ryzen 5 7535HS + RTX 3050 Ti 4 GB. Los carriles GPU y CPU se ejecutan UNO DETRAS DE OTRO.
+    cpu_threads: 6
+    server_threads: 6
+    cpu_batch: 8
+
+# Norma ortografica / descripcion de la variedad para el prompt (castellano -> leones). null = sin definir.
+# Si se rellena, se anade como un paso mas de la MISMA plantilla en todas las configuraciones (con y sin RAG).
+orthographic_norm: null
+
+data:
+  source: pairs
+  pairs_file: data/prencipicu_pares.jsonl   # pares 1-1 castellano / leones de El Prencipicu (NO publicar: texto con derechos)
+  drop_identical: false                     # no se filtra nada: la linea base de copia actua de control
+  flores:                                   # fuente alternativa (source: flores_plus), como en el banco v2
+    repo: openlanguagedata/flores_plus
+    src_code: spa_Latn
+    tgt_code: ast_Latn
+    local_dir: data/flores_plus
+  splits_dir: data/splits
+  splits:
+    validation: 5         # ajuste/comprobacion del prompt
+    screening: 30         # fase 1 (criba); tambien es el conjunto de la fase `latency`
+    # evaluation = el resto (fase 2)
+
+# APIs: varias claves por proveedor (GEMINI_API_KEYS / GROQ_API_KEYS en .env, separadas por comas).
+api:
+  key_strategy: parallel      # parallel: reparte las peticiones entre todas las claves con cuota (cada una con su propio limite rpm/tpm)
+                              # sequential: usa una clave hasta agotarla y pasa a la siguiente
+  concurrency_per_key: 4      # peticiones simultaneas por clave (el limite real lo marcan rpm/tpm de models.yaml)
+  max_retries: 6
+
+# RAG: lexico exacto (palabras y locuciones) con lematizacion, igual que en el banco anterior.
+# Ablacion: cada brazo tiene su propia base (data/rag/<brazo>) construida SOLO con sus fuentes (`rag-setup`).
+rag:
+  kb_dir: data/rag
+  arms:
+    pallabreiru: [pallabreiru]
+    alderique: [alderique]
+    ambas: [pallabreiru, alderique]
+  stopwords_file: configs/palabras_gramaticales_es.txt   # palabras gramaticales castellanas excluidas del lexico
+  embedder: intfloat/multilingual-e5-small   # no se carga: la base solo tiene lexico
+  k_pairs: 3
+  k_lexicon: 8
+  k_notes: 2
+  lex_min_conf: media
+  lex_max_variants: 3
+  lex_defs: true
+  max_def_chars: 140
+  lemmatize: true
+  rrf_k: 60
+  weights: {dense: 1.0, bm25: 1.0}
+  max_chars: 1800
+  leak: {ngram: 3, overlap: 0.6}
+
+results_dir: results
+
+metrics:
+  alpha: 0.05
+  bootstrap_samples: 1000        # B del remuestreo bootstrap pareado (tambien para los IC del 95 %)
+  ar_trials: 10000               # permutaciones de la aleatorizacion aproximada
+  jobs: 0                        # procesos para las pruebas estadisticas (0 = todos los nucleos)
+  comet:
+    enabled: true         # solo leon->castellano; se omite si unbabel-comet no esta instalado
+    model: Unbabel/wmt22-comet-da
+    batch_size: 16

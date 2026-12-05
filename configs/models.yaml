@@ -1,0 +1,137 @@
+# Modelos del banco de pruebas v3 (castellano <-> leones, referencias de El Prencipicu).
+# Son los MISMOS modelos y opciones que en el banco v2: no se ha cambiado ningun peso, precision ni parametro de generacion.
+#
+# backend:
+#   llamacpp    -> llama-server (llama.cpp) en el anfitrion; GGUF en F32 generado del checkpoint original
+#   hf_causal   -> Transformers en CPU, float32 (alternativa a llamacpp: `run --cpu-fallback`)
+#   hf_seq2seq  -> Transformers en CPU, float32 (NLLB, M2M-100, Opus-MT)
+#   groq | gemini -> APIs. rpm / tpm son limites POR CLAVE: con N claves (GROQ_API_KEYS / GEMINI_API_KEYS) el banco
+#                    reparte las peticiones y multiplica el ritmo. options.concurrency = peticiones simultaneas por clave.
+#
+# PRECISION: todos los modelos locales en float32 (bf16 -> fp32 es exacto: pesos originales sin perdida).
+# RAZONAMIENTO: ACTIVADO en todos los modelos que lo permiten, con el nivel POR DEFECTO de cada modelo (el banco no fija
+# ningun nivel): Qwen3 (enable_thinking: true), gpt-oss-120b (Groq: reasoning_effort por defecto) y Gemini 3.x
+# (thinking por defecto). El resto de modelos no razonan. El razonamiento se elimina de la salida antes de puntuar y sus
+# tokens se registran (reasoning_tokens) para explicar los tiempos. max_new_tokens es el mismo para todos (bench.yaml).
+# Si un modelo tarda demasiado, la decision de excluirlo se toma despues, con los tiempos medidos.
+#
+# llama-server: cada hueco recibe ctx/np tokens y debe admitir max_new_tokens (4096) + el prompt, asi que ctx = np x 5120.
+# Esto solo cambia la memoria reservada para la cache KV (no los pesos): si en la GPU no cabe, baja `ngl`.
+#
+# gemini-3-flash y llama-3.3-70b siguen desactivados (cuota), como en v2. Con varias claves se pueden activar
+# poniendo `enabled: true` (o ejecutarlos por nombre con --models).
+
+models:
+  # ---------- IAG de proposito general: API ----------
+  - name: gemini-3.1-flash-lite
+    kind: general
+    backend: gemini
+    model_id: gemini-3.1-flash-lite               # GA (mayo 2026); el id -preview ya no existe
+    options: {rpm: 15}
+
+  - name: gpt-oss-120b
+    kind: general
+    backend: groq
+    model_id: openai/gpt-oss-120b                # VERIFICAR el identificador en console.groq.com/docs/models
+    # limites del plan gratuito (VERIFICAR en console.groq.com/settings/limits): rpm, tpm; el diario se detecta por el error 429
+    options: {rpm: 25, tpm: 7500}
+
+  - name: gemini-3-flash
+    kind: general
+    backend: gemini
+    enabled: false                               # cuota
+    model_id: gemini-3-flash-preview
+    options: {rpm: 10}
+
+  - name: llama-3.3-70b
+    kind: general
+    backend: groq
+    enabled: false                               # cuota
+    model_id: llama-3.3-70b-versatile
+    options: {rpm: 25}
+
+  # ---------- IAG de proposito general: locales (GPU Vulkan via llama.cpp, GGUF F32) ----------
+  # llama: parametros de llama-server que usa `serve-cmd`. ngl 999 = todas las capas en GPU; np = huecos paralelos;
+  # ctx = contexto TOTAL (cada hueco recibe ctx/np).
+  - name: lfm2-350m
+    kind: general
+    backend: llamacpp
+    model_id: LiquidAI/LFM2-350M
+    options:
+      chat: true
+      gguf: data/gguf/lfm2-350m-f32.gguf
+      concurrency: 4
+      llama: {ngl: 999, np: 4, ctx: 20480}
+      llama_laptop: {ngl: 999, np: 4, ctx: 20480}      # RTX 3050 Ti 4 GB: PUNTO DE PARTIDA sin medir; ajustar con la guia del README
+
+  - name: gemma-3-1b
+    kind: general
+    backend: llamacpp
+    model_id: google/gemma-3-1b-it
+    options:
+      chat: true
+      gguf: data/gguf/gemma-3-1b-f32.gguf
+      concurrency: 4
+      llama: {ngl: 999, np: 4, ctx: 20480}
+      llama_laptop: {ngl: 20, np: 4, ctx: 20480}      # RTX 3050 Ti 4 GB: PUNTO DE PARTIDA sin medir; ajustar con la guia del README
+
+  - name: llama-3.2-1b
+    kind: general
+    backend: llamacpp
+    model_id: meta-llama/Llama-3.2-1B-Instruct
+    options:
+      chat: true
+      gguf: data/gguf/llama-3.2-1b-f32.gguf
+      concurrency: 4
+      llama: {ngl: 999, np: 4, ctx: 20480}
+      llama_laptop: {ngl: 10, np: 4, ctx: 20480}      # RTX 3050 Ti 4 GB: PUNTO DE PARTIDA sin medir; ajustar con la guia del README
+
+  - name: qwen3-1.7b
+    kind: general
+    backend: llamacpp
+    model_id: Qwen/Qwen3-1.7B
+    options:
+      chat: true
+      chat_template_kwargs: {enable_thinking: false}
+      gguf: data/gguf/qwen3-1.7b-f32.gguf        # ~7 GB en F32: no cabe entero con KV en 8 GB -> descarga parcial a GPU
+      concurrency: 2
+      llama: {ngl: 22, np: 2, ctx: 10240}          # AJUSTAR: sube ngl hasta que falle por memoria y baja 2-3
+      llama_laptop: {ngl: 12, np: 2, ctx: 10240}      # RTX 3050 Ti 4 GB: PUNTO DE PARTIDA sin medir; ajustar con la guia del README
+
+  # ---------- Traductores especializados (CPU, float32) ----------
+  # Sin prompt: codigos de lengua. No existe codigo para el leones: se usa el del asturiano (ast).
+  - name: nllb-200-1.3b
+    kind: specialized
+    backend: hf_seq2seq
+    model_id: facebook/nllb-200-1.3B
+    options:
+      family: nllb
+      batch_size: 8
+      lang_codes:
+        es2leon: [spa_Latn, ast_Latn]
+        leon2es: [ast_Latn, spa_Latn]
+
+  - name: m2m-100-1.2b
+    kind: specialized
+    backend: hf_seq2seq
+    model_id: facebook/m2m100_1.2B
+    options:
+      family: m2m
+      batch_size: 8
+      lang_codes:
+        es2leon: [es, ast]
+        leon2es: [ast, es]
+
+  # Opus-MT: se incluye SOLO si existen ambos checkpoints dedicados castellano->asturiano y asturiano->castellano
+  # (enabled: auto lo comprueba en Hugging Face al seleccionar el modelo). Si no existen, se descarta.
+  # Los nombres de abajo son los que habria que tener; NO he podido verificar que existan.
+  - name: opus-mt
+    kind: specialized
+    backend: hf_seq2seq
+    enabled: auto
+    options:
+      family: marian
+      batch_size: 8
+      model_ids:
+        es2leon: Helsinki-NLP/opus-mt-es-ast
+        leon2es: Helsinki-NLP/opus-mt-ast-es
