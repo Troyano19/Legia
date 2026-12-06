@@ -9,3 +9,5 @@ data/rag/
 # Textos con derechos de autor: NO publicar (pares de El Prencipicu y lexicos derivados de los diccionarios)
 data/prencipicu_pares.jsonl
 data/fuentes/
+
+node_modules
